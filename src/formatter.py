@@ -462,6 +462,14 @@ GO
             dir_path = os.path.join(self.output_dir, subdir)
             os.makedirs(dir_path, exist_ok=True)
             path = os.path.join(dir_path, sanitize_filename(filename))
+
+            # Detect collisions from different source names sanitizing to the same path
+            if os.path.exists(path):
+                raise OutputError(
+                    f"Filename collision: '{filename}' maps to '{path}' which already exists. "
+                    f"Two different objects sanitized to the same filename."
+                )
+
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(header)
                 f.write(content)

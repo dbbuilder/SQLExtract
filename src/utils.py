@@ -1,6 +1,7 @@
 """Utility functions and logging setup."""
 
 import logging
+import os
 import sys
 from typing import Optional
 from rich.console import Console
@@ -95,16 +96,30 @@ def escape_sql_string(value: str) -> str:
     return value.replace("'", "''")
 
 
+_WINDOWS_RESERVED = frozenset({
+    'CON', 'PRN', 'AUX', 'NUL',
+    *(f'COM{i}' for i in range(1, 10)),
+    *(f'LPT{i}' for i in range(1, 10)),
+})
+
+
 def sanitize_filename(name: str) -> str:
     """Sanitize a SQL object name for use as a filename.
 
-    Replaces filesystem-unsafe characters with underscores, strips trailing dots/spaces.
+    Replaces filesystem-unsafe characters with underscores, strips trailing dots/spaces,
+    and escapes Windows-reserved device names.
     """
     for ch in r'/\:*?"<>|':
         name = name.replace(ch, '_')
     sanitized = name.rstrip('. ')
     if not sanitized:
         raise ValueError(f"Filename is empty after sanitizing: {name!r}")
+
+    # Escape Windows-reserved device names (e.g. CON.sql -> CON_.sql)
+    base, ext = os.path.splitext(sanitized)
+    if base.upper() in _WINDOWS_RESERVED:
+        sanitized = base + '_' + ext
+
     return sanitized
 
 
