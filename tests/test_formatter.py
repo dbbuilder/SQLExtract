@@ -330,24 +330,25 @@ class TestWriteSplitFormat:
             assert "[dbo].[Users]" in content
 
     def test_collision_raises_output_error(self):
-        """Writing two objects that sanitize to the same filename raises OutputError."""
+        """Two objects that sanitize to the same filename within one run raise OutputError."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            formatter = SQLFormatter(tmpdir)
-
-            # Manually create a file to simulate a collision
-            schemas_dir = os.path.join(tmpdir, "schemas")
-            os.makedirs(schemas_dir)
-            with open(os.path.join(schemas_dir, "dbo.sql"), 'w') as f:
-                f.write("existing")
-
+            # "a*b" and "a|b" both sanitize to "a_b" — in-run collision
             with pytest.raises(OutputError, match="Filename collision"):
-                formatter.write_split_format(
-                    schemas=[SchemaInfo(name="dbo", owner="dbo")],
-                    tables=[], primary_keys=[], foreign_keys=[],
-                    deferred_foreign_keys=[], unique_constraints=[],
-                    check_constraints=[], indexes=[], views=[],
-                    procedures=[], functions=[], seed_data={}
-                )
+                self._call_split(tmpdir, schemas=[
+                    SchemaInfo(name="a*b", owner="dbo"),
+                    SchemaInfo(name="a|b", owner="dbo"),
+                ])
+
+    def test_rerun_into_same_directory_succeeds(self):
+        """Re-running split into the same output directory overwrites cleanly."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # First run
+            self._call_split(tmpdir, schemas=[SchemaInfo(name="dbo", owner="dbo")])
+            # Second run — should not raise
+            self._call_split(tmpdir, schemas=[SchemaInfo(name="dbo", owner="dbo")])
+
+            files = os.listdir(os.path.join(tmpdir, "schemas"))
+            assert files == ["dbo.sql"]
 
     def test_seed_data_content(self):
         """Seed data files contain all INSERT statements."""

@@ -456,23 +456,33 @@ GO
             seed_data: Dict keyed by "schema.table" with lists of INSERT statements
         """
         header = self.write_header()
+        written_paths: dict[str, str] = {}
 
         def _write(subdir: str, filename: str, content: str) -> None:
             """Write a single object file inside a typed subdirectory."""
-            dir_path = os.path.join(self.output_dir, subdir)
-            os.makedirs(dir_path, exist_ok=True)
-            path = os.path.join(dir_path, sanitize_filename(filename))
+            try:
+                dir_path = os.path.join(self.output_dir, subdir)
+                os.makedirs(dir_path, exist_ok=True)
+                safe_filename = sanitize_filename(filename)
+                path = os.path.join(dir_path, safe_filename)
 
-            # Detect collisions from different source names sanitizing to the same path
-            if os.path.exists(path):
-                raise OutputError(
-                    f"Filename collision: '{filename}' maps to '{path}' which already exists. "
-                    f"Two different objects sanitized to the same filename."
-                )
+                # Detect in-run collisions (different source names -> same sanitized path)
+                collision_key = os.path.normcase(os.path.normpath(path))
+                previous_source = written_paths.get(collision_key)
+                if previous_source is not None and previous_source != filename:
+                    raise OutputError(
+                        f"Filename collision after sanitization: "
+                        f"'{previous_source}' vs '{filename}' -> '{safe_filename}'"
+                    )
+                written_paths[collision_key] = filename
 
-            with open(path, 'w', encoding='utf-8') as f:
-                f.write(header)
-                f.write(content)
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(header)
+                    f.write(content)
+            except OutputError:
+                raise
+            except (OSError, ValueError) as exc:
+                raise OutputError(f"Failed to write split output file: {filename}") from exc
 
         # Schemas
         for schema in schemas:
