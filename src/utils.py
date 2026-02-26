@@ -95,6 +95,19 @@ def escape_sql_string(value: str) -> str:
     return value.replace("'", "''")
 
 
+def sanitize_filename(name: str) -> str:
+    """Sanitize a SQL object name for use as a filename.
+
+    Replaces filesystem-unsafe characters with underscores, strips trailing dots/spaces.
+    """
+    for ch in r'/\:*?"<>|':
+        name = name.replace(ch, '_')
+    sanitized = name.rstrip('. ')
+    if not sanitized:
+        raise ValueError(f"Filename is empty after sanitizing: {name!r}")
+    return sanitized
+
+
 class SQLExtractError(Exception):
     """Base exception for SQL Extract."""
     pass
