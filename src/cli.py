@@ -22,6 +22,7 @@ logger = get_logger(__name__)
 @click.option('--seed-data', is_flag=True, help='Extract seed data from tables')
 @click.option('--tables', help='Comma-separated list of tables for seed data (format: schema.table)')
 @click.option('--max-rows', type=int, help='Maximum rows per table for seed data')
+@click.option('--split', is_flag=True, help='Write each object to its own file, organized in subdirectories by type')
 @click.option('--verbose', '-v', is_flag=True, help='Verbose logging')
 @click.option('--quiet', '-q', is_flag=True, help='Quiet mode (errors only)')
 @click.option('--log-file', help='Log to file')
@@ -39,6 +40,7 @@ def main(
     seed_data: bool,
     tables: str,
     max_rows: int,
+    split: bool,
     verbose: bool,
     quiet: bool,
     log_file: str
@@ -110,7 +112,8 @@ def main(
             schema_filter=schema_filter,
             extract_seed_data=seed_data,
             seed_tables=seed_tables,
-            max_rows=max_rows
+            max_rows=max_rows,
+            split=split
         )
 
         click.echo(f"\n✓ Extraction complete! SQL scripts written to: {output}")
